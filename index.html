@@ -1,639 +1,492 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>法律書狀產生器 - Legal Document Generator</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>法律書狀產生器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:"標楷體","DFKai-SB","BiauKai",serif;background:#888;display:flex;height:100vh;overflow:hidden;}
 
-        body {
-            font-family: "標楷體", "DFKai-SB", "BiauKai", serif;
-            background: #f0f0f0;
-            display: flex;
-            height: 100vh;
-            overflow: hidden;
-        }
+/* ── 左側操作面板 ── */
+#panel{width:320px;min-width:320px;background:#fff;display:flex;flex-direction:column;overflow:hidden;z-index:10;box-shadow:2px 0 8px rgba(0,0,0,.3);}
+#panel-body{flex:1;overflow-y:auto;padding:14px;}
+#panel h2{font-size:14pt;color:#1a3a5c;border-bottom:2px solid #2980b9;padding-bottom:6px;margin-bottom:12px;}
+#panel h3{font-size:10pt;color:#2c3e50;margin:10px 0 6px;}
+.fg{margin-bottom:8px;}
+.fg label{display:block;font-size:9pt;color:#666;font-weight:bold;margin-bottom:2px;}
+.fg input,.fg select,.fg textarea{width:100%;padding:5px 7px;font-family:inherit;font-size:9.5pt;border:1px solid #bbb;border-radius:3px;}
+.fg textarea{min-height:65px;resize:vertical;}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:#2980b9;outline:none;}
+hr.sep{border:none;border-top:1px solid #ddd;margin:10px 0;}
+#sectionList{border:1px solid #ddd;border-radius:3px;max-height:160px;overflow-y:auto;margin:6px 0;background:#fafafa;}
+.si{padding:6px 8px;border-bottom:1px solid #eee;font-size:9pt;display:flex;align-items:center;cursor:default;}
+.si:last-child{border-bottom:none;}
+.si:hover{background:#eaf4ff;}
+.si .lbl{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.si .x{color:#c0392b;cursor:pointer;padding:0 4px;opacity:0;font-size:11px;}
+.si:hover .x{opacity:1;}
+.empty{color:#bbb;text-align:center;padding:14px;font-size:9pt;}
+#panel-foot{padding:10px 14px;border-top:1px solid #ddd;background:#f4f4f4;display:flex;gap:6px;}
+.btn{flex:1;padding:8px 0;font-family:inherit;font-size:9.5pt;border:none;border-radius:3px;cursor:pointer;color:#fff;}
+.btn-blue{background:#2980b9;} .btn-blue:hover{background:#1f6594;}
+.btn-green{background:#27ae60;} .btn-green:hover{background:#1e8449;}
+.btn-gray{background:#7f8c8d;} .btn-gray:hover{background:#5d6d7e;}
 
-        /* ── 左側面板 ── */
-        #sidebar {
-            width: 340px;
-            min-width: 340px;
-            background: #fff;
-            border-right: 1px solid #ccc;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
+/* ── 右側預覽區 ── */
+#pview{flex:1;overflow:auto;padding:30px 20px;display:flex;flex-direction:column;align-items:center;gap:30px;}
 
-        #sidebar-top {
-            padding: 16px;
-            overflow-y: auto;
-            flex: 1;
-        }
+/* A4 頁面 */
+.a4{
+  width:794px;
+  background:#fff;
+  border:2px solid #222;
+  box-shadow:0 4px 20px rgba(0,0,0,.4);
+  display:flex;
+  flex-direction:column;
+  padding:56px 60px 48px 60px;
+  position:relative;
+  font-family:"標楷體","DFKai-SB","BiauKai",serif;
+  font-size:14pt;
+  min-height:1122px;
+}
 
-        #sidebar h2 {
-            font-size: 15pt;
-            color: #2c3e50;
-            margin-bottom: 14px;
-            border-bottom: 2px solid #3498db;
-            padding-bottom: 8px;
-        }
+/* 頁面內容 = 行號欄 + 垂直線 + 正文欄 */
+.page-body{
+  flex:1;
+  display:flex;
+  gap:0;
+}
 
-        .form-group { margin-bottom: 10px; }
+.ln-col{
+  width:36px;
+  min-width:36px;
+  border-right:1.5px solid #333;
+  padding-right:6px;
+  text-align:right;
+  font-size:8.5pt;
+  color:#888;
+  font-family:monospace;
+  user-select:none;
+}
+.ln-col span{display:block;height:34.67px;line-height:34.67px;}
 
-        label {
-            display: block;
-            font-size: 10pt;
-            font-weight: bold;
-            color: #555;
-            margin-bottom: 3px;
-        }
+.doc-col{
+  flex:1;
+  padding-left:10px;
+  overflow:hidden;
+}
 
-        input[type="text"], select, textarea {
-            width: 100%;
-            padding: 6px 8px;
-            font-family: inherit;
-            font-size: 10pt;
-            border: 1px solid #bbb;
-            border-radius: 3px;
-            outline: none;
-        }
+/* 通用行 */
+.row{height:34.67px;line-height:34.67px;overflow:hidden;white-space:nowrap;}
 
-        input[type="text"]:focus, select:focus, textarea:focus {
-            border-color: #3498db;
-        }
+/* 各類行樣式 */
+.row-title{font-size:18pt;font-weight:bold;text-align:left;}
+.row-heading{font-size:16pt;font-weight:bold;}
+.row-content{text-align:justify;}
+.row-center{text-align:center;}
+.row-right{text-align:right;}
+.row-indent1{padding-left:2em;}
+.row-indent2{padding-left:3em;}
+.row-gray{color:#bbb;}
 
-        textarea { min-height: 70px; resize: vertical; }
+/* 狀頭黨事人表格 */
+.header-tbl{width:100%;border-collapse:collapse;margin-bottom:4px;}
+.header-tbl td{height:34.67px;line-height:34.67px;vertical-align:middle;font-size:14pt;white-space:nowrap;}
+.header-tbl .lc{width:9em;padding-right:1em;}
+.header-tbl .rc{padding-left:0;}
 
-        hr.divider {
-            border: none;
-            border-top: 1px solid #ddd;
-            margin: 12px 0;
-        }
+/* 頁碼 footer */
+.page-num{
+  text-align:center;
+  font-size:10.5pt;
+  color:#555;
+  margin-top:12px;
+  height:20px;
+  line-height:20px;
+}
 
-        h3 { font-size: 11pt; color: #2c3e50; margin-bottom: 8px; }
-
-        /* 段落清單 */
-        #sectionList {
-            border: 1px solid #ddd;
-            border-radius: 3px;
-            background: #fafafa;
-            max-height: 160px;
-            overflow-y: auto;
-            margin: 10px 0;
-        }
-
-        .section-item {
-            padding: 7px 10px;
-            border-bottom: 1px solid #eee;
-            cursor: pointer;
-            font-size: 10pt;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .section-item:hover { background: #e8f4f8; }
-        .section-item.active { background: #d5eaf7; }
-
-        .section-item .item-label { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-
-        .section-item .del-btn {
-            color: #e74c3c;
-            font-size: 12px;
-            padding: 0 4px;
-            cursor: pointer;
-            flex-shrink: 0;
-            opacity: 0;
-        }
-
-        .section-item:hover .del-btn { opacity: 1; }
-
-        #emptyNote {
-            color: #aaa;
-            text-align: center;
-            padding: 16px;
-            font-size: 10pt;
-        }
-
-        /* 按鈕 */
-        .btn {
-            display: inline-block;
-            padding: 7px 14px;
-            font-family: inherit;
-            font-size: 10pt;
-            border: none;
-            border-radius: 3px;
-            cursor: pointer;
-            color: white;
-            margin-right: 6px;
-            margin-top: 6px;
-        }
-
-        .btn-blue { background: #3498db; }
-        .btn-blue:hover { background: #2980b9; }
-        .btn-green { background: #27ae60; }
-        .btn-green:hover { background: #1e8449; }
-        .btn-gray { background: #7f8c8d; }
-        .btn-gray:hover { background: #626d6e; }
-
-        #sidebar-bottom {
-            padding: 12px 16px;
-            border-top: 1px solid #ddd;
-            background: #f9f9f9;
-        }
-
-        /* ── 右側預覽 ── */
-        #preview-area {
-            flex: 1;
-            overflow-y: auto;
-            padding: 30px;
-            background: #e0e0e0;
-        }
-
-        /* 模擬 A4 紙 */
-        #page {
-            background: white;
-            width: 794px;         /* A4 寬 at 96dpi */
-            min-height: 1123px;   /* A4 高 at 96dpi */
-            margin: 0 auto;
-            padding: 60px 72px 60px 80px;  /* 上/右/下/左 */
-            border: 2px solid #333;        /* 頁面框線 */
-            box-shadow: 0 2px 20px rgba(0,0,0,.2);
-            position: relative;
-            font-family: "標楷體", "DFKai-SB", "BiauKai", serif;
-            font-size: 14pt;
-            line-height: 1;
-        }
-
-        /* 左側行號 */
-        #lineNumbers {
-            position: absolute;
-            left: 12px;
-            top: 60px;
-            width: 32px;
-            text-align: right;
-            font-size: 8pt;
-            color: #aaa;
-            font-family: monospace;
-            user-select: none;
-        }
-
-        .ln { display: block; height: 34.67px; }   /* 26pt @ 96dpi ≈ 34.67px */
-
-        /* 頁面內容 */
-        .doc-line {
-            height: 34.67px;            /* 固定行高 26pt */
-            line-height: 34.67px;
-            overflow: hidden;
-            white-space: nowrap;
-            text-overflow: ellipsis;
-        }
-
-        .doc-title-line {
-            text-align: center;
-            font-size: 18pt;
-            font-weight: bold;
-            height: 43.33px;            /* 32pt 的行高給標題 */
-            line-height: 43.33px;
-        }
-
-        .section-heading {
-            font-size: 16pt;
-            font-weight: bold;
-        }
-
-        .doc-block {
-            margin-bottom: 0;
-        }
-
-        .doc-content-line {
-            text-align: justify;
-        }
-
-        .doc-footer-block {
-            text-align: right;
-        }
-
-        /* 狀頭表格 */
-        .header-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 8px;
-        }
-
-        .header-table td {
-            height: 34.67px;
-            line-height: 34.67px;
-            font-size: 14pt;
-            vertical-align: middle;
-            white-space: nowrap;
-        }
-
-        .header-table .label-col { width: 7em; }
-
-        /* 分隔線 */
-        .hline {
-            border: none;
-            border-top: 1px solid #333;
-            margin: 4px 0;
-        }
-
-        @media print {
-            body { background: none; overflow: visible; height: auto; }
-            #sidebar { display: none; }
-            #preview-area { padding: 0; background: none; }
-            #page { box-shadow: none; margin: 0; border: 2px solid #000; width: 100%; }
-        }
-    </style>
+@media print{
+  body{background:none;height:auto;}
+  #panel{display:none;}
+  #pview{padding:0;gap:0;background:none;}
+  .a4{box-shadow:none;}
+}
+</style>
 </head>
 <body>
 
 <!-- ══ 左側面板 ══ -->
-<div id="sidebar">
-    <div id="sidebar-top">
-        <h2>📋 書狀產生器</h2>
+<div id="panel">
+  <div id="panel-body">
+    <h2>📋 書狀產生器</h2>
 
-        <div class="form-group">
-            <label>書狀類型</label>
-            <select id="docType">
-                <option value="刑事告訴狀">刑事告訴狀</option>
-                <option value="民事起訴狀">民事起訴狀</option>
-                <option value="刑事再議狀">刑事再議狀</option>
-                <option value="行政訴訟狀">行政訴訟狀</option>
-                <option value="民事答辯狀">民事答辯狀</option>
-            </select>
-        </div>
-
-        <div class="form-group">
-            <label>受理機關/法院</label>
-            <input type="text" id="court" placeholder="臺灣○○地方法院">
-        </div>
-
-        <div class="form-group">
-            <label>案號（選填）</label>
-            <input type="text" id="caseNum" placeholder="110年重訴字第123號">
-        </div>
-
-        <div class="form-group">
-            <label>告訴人/原告</label>
-            <input type="text" id="plaintiff" placeholder="姓名">
-        </div>
-
-        <div class="form-group">
-            <label>告訴人地址（選填）</label>
-            <input type="text" id="plaintiffAddr" placeholder="地址">
-        </div>
-
-        <div class="form-group">
-            <label>被告</label>
-            <input type="text" id="defendant" placeholder="姓名">
-        </div>
-
-        <div class="form-group">
-            <label>被告地址（選填）</label>
-            <input type="text" id="defendantAddr" placeholder="地址">
-        </div>
-
-        <div class="form-group">
-            <label>日期（民國）</label>
-            <input type="text" id="docDate" placeholder="112年3月15日">
-        </div>
-
-        <hr class="divider">
-        <h3>新增段落</h3>
-
-        <div class="form-group">
-            <label>段落等級</label>
-            <select id="levelSelect">
-                <option value="1">壹、貳、參…（一級）</option>
-                <option value="2">一、二、三…（二級）</option>
-                <option value="3">（一）（二）（三）…（三級）</option>
-                <option value="4">1. 2. 3.…（四級）</option>
-            </select>
-        </div>
-
-        <div class="form-group">
-            <label>標題（選填）</label>
-            <input type="text" id="sectionTitle" placeholder="程序事項">
-        </div>
-
-        <div class="form-group">
-            <label>內容</label>
-            <textarea id="sectionContent" placeholder="輸入段落文字…"></textarea>
-        </div>
-
-        <button class="btn btn-blue" onclick="addSection()">➕ 新增段落</button>
-
-        <div id="sectionList"><div id="emptyNote">尚無段落</div></div>
+    <div class="fg"><label>書狀類型</label>
+      <select id="docType">
+        <option>刑事告訴狀</option><option>民事起訴狀</option>
+        <option>刑事再議狀</option><option>行政訴訟狀</option>
+        <option>民事答辯狀</option>
+      </select>
+    </div>
+    <div class="fg"><label>受理機關／法院</label>
+      <input id="court" placeholder="臺灣○○地方檢察署">
+    </div>
+    <div class="fg"><label>案號（選填）</label>
+      <input id="caseNum" placeholder="110年偵字第123號">
     </div>
 
-    <div id="sidebar-bottom">
-        <button class="btn btn-green" onclick="downloadDocx()">⬇️ 下載 DOCX</button>
-        <button class="btn btn-gray" onclick="window.print()">🖨️ 列印</button>
+    <hr class="sep">
+    <h3>告訴人／原告</h3>
+    <div class="fg"><label>姓名</label><input id="pf" placeholder="姓名"></div>
+    <div class="fg"><label>地址</label><input id="pfAddr" placeholder="地址"></div>
+    <div class="fg"><label>代理人（選填）</label><input id="pfAgent" placeholder="○○律師"></div>
+    <div class="fg"><label>代理人事務所（選填）</label><input id="pfAgentOffice" placeholder="○○法律事務所"></div>
+
+    <hr class="sep">
+    <h3>被告（可多人，以、分隔）</h3>
+    <div class="fg"><label>姓名</label><input id="df" placeholder="劉明鑑、李慧琪"></div>
+    <div class="fg"><label>地址</label><input id="dfAddr" placeholder="地址（選填）"></div>
+
+    <hr class="sep">
+    <h3>日期</h3>
+    <div class="fg"><label>民國年月日</label><input id="docDate" placeholder="115年3月3日"></div>
+
+    <hr class="sep">
+    <h3>新增段落</h3>
+    <div class="fg"><label>等級</label>
+      <select id="lvl">
+        <option value="1">壹、貳、參…（一級）</option>
+        <option value="2">一、二、三…（二級）</option>
+        <option value="3">（一）（二）（三）…（三級）</option>
+        <option value="4">1. 2. 3.…（四級）</option>
+      </select>
     </div>
+    <div class="fg"><label>標題（選填）</label><input id="stitle" placeholder="程序事項"></div>
+    <div class="fg"><label>內容</label><textarea id="scontent" placeholder="輸入段落文字…"></textarea></div>
+    <button class="btn btn-blue" style="width:100%;margin-top:4px;" onclick="addSection()">➕ 新增段落</button>
+
+    <div id="sectionList"><div class="empty">尚無段落</div></div>
+  </div>
+  <div id="panel-foot">
+    <button class="btn btn-green" onclick="downloadDocx()">⬇️ 下載 DOCX</button>
+    <button class="btn btn-gray" onclick="window.print()">🖨️ 列印</button>
+  </div>
 </div>
 
 <!-- ══ 右側預覽 ══ -->
-<div id="preview-area">
-    <div id="page">
-        <div id="lineNumbers"></div>
-        <div id="doc"></div>
-    </div>
-</div>
+<div id="pview"></div>
 
 <script>
-// ─── 資料 ───────────────────────────────────
+/* ─── 資料 ─── */
 let sections = [];
+const L1=['壹','貳','參','肆','伍','陸','柒','捌','玖','拾'];
+const L2=['一','二','三','四','五','六','七','八','九','十'];
+const L3=['（一）','（二）','（三）','（四）','（五）','（六）','（七）','（八）','（九）','（十）'];
 
-const LEVEL1 = ['壹','貳','參','肆','伍','陸','柒','捌','玖','拾'];
-const LEVEL2 = ['一','二','三','四','五','六','七','八','九','十'];
-const LEVEL3 = ['（一）','（二）','（三）','（四）','（五）','（六）','（七）','（八）','（九）','（十）'];
-
-function numLabel(level, idx) {
-    if (level === 1) return (LEVEL1[idx] || '?') + '、';
-    if (level === 2) return (LEVEL2[idx] || '?') + '、';
-    if (level === 3) return LEVEL3[idx] || '?';
-    return (idx + 1) + '.';
+function numLabel(level,idx){
+  if(level===1) return (L1[idx]||'?')+'、';
+  if(level===2) return (L2[idx]||'?')+'、';
+  if(level===3) return L3[idx]||'?';
+  return (idx+1)+'.';
 }
 
-// ─── 計算各層級計數 ─────────────────────────
-function calcCounts() {
-    const c = [0,0,0,0,0];
-    return sections.map(s => { c[s.level]++; return c[s.level] - 1; });
+/* ─── 新增段落 ─── */
+function addSection(){
+  const t=document.getElementById('stitle').value.trim();
+  const c=document.getElementById('scontent').value.trim();
+  const l=parseInt(document.getElementById('lvl').value,10);
+  if(!t&&!c){alert('請輸入標題或內容');return;}
+  sections.push({title:t,content:c,level:l});
+  document.getElementById('stitle').value='';
+  document.getElementById('scontent').value='';
+  renderList();renderPreview();
 }
 
-// ─── 新增段落 ────────────────────────────────
-function addSection() {
-    const title   = document.getElementById('sectionTitle').value.trim();
-    const content = document.getElementById('sectionContent').value.trim();
-    const level   = parseInt(document.getElementById('levelSelect').value, 10);
+function removeSection(i,e){
+  e.stopPropagation();
+  sections.splice(i,1);
+  renderList();renderPreview();
+}
 
-    if (!title && !content) {
-        alert('請輸入標題或內容'); return;
+/* ─── 段落清單 ─── */
+function renderList(){
+  const el=document.getElementById('sectionList');
+  if(!sections.length){el.innerHTML='<div class="empty">尚無段落</div>';return;}
+  const counts=calcCounts();
+  el.innerHTML=sections.map((s,i)=>{
+    const lbl=numLabel(s.level,counts[i]);
+    const pre=s.title||s.content.substring(0,20)||'(空)';
+    return `<div class="si"><span class="lbl">${lbl} ${e(pre)}</span><span class="x" onclick="removeSection(${i},event)">✕</span></div>`;
+  }).join('');
+}
+
+function calcCounts(){
+  const c=[0,0,0,0,0];
+  return sections.map(s=>{c[s.level]++;return c[s.level]-1;});
+}
+
+/* ─── 渲染預覽 ─── */
+const ROWS_PER_PAGE = 25;
+
+function renderPreview(){
+  const docType = v('docType');
+  const court   = v('court')   || '○○地方檢察署';
+  const caseNum = v('caseNum');
+  const pf      = v('pf')      || '告訴人姓名';
+  const pfAddr  = v('pfAddr');
+  const pfAgent = v('pfAgent');
+  const pfAgentOffice = v('pfAgentOffice');
+  const df      = v('df')      || '被告姓名';
+  const dfAddr  = v('dfAddr');
+  const docDate = v('docDate') || '　　年　　月　　日';
+  const counts  = calcCounts();
+
+  // 建立所有行：{ text, cls, isHdr }
+  // isHdr=true 的行不計行號（狀頭表格）
+  let allRows = [];
+
+  // 狀頭（不計行號）
+  function hdr(lc, rc){ allRows.push({text: lc+(lc?'：':'')+rc, cls:'row', isHdr:true}); }
+  hdr('告　訴　人', pf);
+  if(pfAddr) hdr('住　　　址', pfAddr);
+  if(pfAgent) hdr('告訴代理人', pfAgent);
+  if(pfAgentOffice) hdr('', pfAgentOffice);
+  hdr('被　　　告', df);
+  if(dfAddr) hdr('住　　　址', dfAddr);
+  if(caseNum) hdr('案　　　號', caseNum);
+  allRows.push({text:'', cls:'row', isHdr:true}); // 空行
+
+  // 案由
+  allRows.push({text:`為${df}涉犯○○等案件，依法提出${docType}事：`, cls:'row row-content'});
+
+  // 段落
+  sections.forEach((s,i)=>{
+    const lbl = numLabel(s.level, counts[i]);
+    const ind  = s.level===1 ? '' : s.level===2 ? '　' : '　　';
+    if(s.title){
+      const cls = s.level<=2 ? 'row row-heading' : 'row row-content';
+      allRows.push({text: ind+lbl+s.title, cls});
     }
-
-    sections.push({ title, content, level });
-    document.getElementById('sectionTitle').value  = '';
-    document.getElementById('sectionContent').value = '';
-
-    renderList();
-    renderPreview();
-}
-
-// ─── 刪除段落 ────────────────────────────────
-function removeSection(i, e) {
-    e.stopPropagation();
-    sections.splice(i, 1);
-    renderList();
-    renderPreview();
-}
-
-// ─── 渲染段落清單 ─────────────────────────────
-function renderList() {
-    const el = document.getElementById('sectionList');
-    if (sections.length === 0) {
-        el.innerHTML = '<div id="emptyNote">尚無段落</div>';
-        return;
+    if(s.content){
+      wrapText(s.content, 26).forEach((ln,j)=>{
+        allRows.push({text: (j===0 ? '　　' : '　　')+ln, cls:'row row-content'});
+      });
     }
-    const counts = calcCounts();
-    el.innerHTML = sections.map((s, i) => {
-        const label = numLabel(s.level, counts[i]);
-        const preview = s.title || s.content.substring(0, 20) || '(空)';
-        return `<div class="section-item" onclick="">
-            <span class="item-label">${label} ${preview}</span>
-            <span class="del-btn" onclick="removeSection(${i}, event)">✕</span>
-        </div>`;
-    }).join('');
-}
+    allRows.push({text:'', cls:'row'});
+  });
 
-// ─── 渲染預覽 ─────────────────────────────────
-function renderPreview() {
-    const docType  = document.getElementById('docType').value;
-    const court    = document.getElementById('court').value       || '○○地方法院';
-    const caseNum  = document.getElementById('caseNum').value;
-    const pf       = document.getElementById('plaintiff').value   || '告訴人';
-    const pfAddr   = document.getElementById('plaintiffAddr').value;
-    const df       = document.getElementById('defendant').value   || '被告';
-    const dfAddr   = document.getElementById('defendantAddr').value;
-    const docDate  = document.getElementById('docDate').value     || '　　年　　月　　日';
+  if(!sections.length){
+    allRows.push({text:'（請在左側新增段落）', cls:'row row-gray'});
+    allRows.push({text:'', cls:'row'});
+  }
 
-    const counts = calcCounts();
+  // 狀尾
+  allRows.push({text:'此致',                              cls:'row row-right'});
+  allRows.push({text:court,                               cls:'row row-right'});
+  allRows.push({text:'',                                  cls:'row'});
+  allRows.push({text:'謹　　　狀',                        cls:'row row-center'});
+  allRows.push({text:'',                                  cls:'row'});
+  allRows.push({text:'中　華　民　國　'+docDate,           cls:'row row-right'});
+  allRows.push({text:'',                                  cls:'row'});
+  allRows.push({text:'告　訴　人：'+pf,                   cls:'row row-right'});
+  if(pfAgent) allRows.push({text:'告訴代理人：'+pfAgent,  cls:'row row-right'});
 
-    // 逐行構建內容
-    let lines = [];   // 每個元素：{ text, cls }
+  // 分頁（只對非 isHdr 的行計數）
+  const pages = paginateRows(allRows, ROWS_PER_PAGE);
+  const totalPages = pages.length;
 
-    // ── 狀頭 ──
-    lines.push({ text: docType, cls: 'doc-line doc-title-line' });
-    lines.push({ text: '', cls: 'doc-line' });   // 空行
+  const pview = document.getElementById('pview');
+  pview.innerHTML = '';
 
-    // 當事人表格（直接用 div 模擬）
-    lines.push({ text: `告訴人：${pf}`, cls: 'doc-line' });
-    if (pfAddr) lines.push({ text: `住　址：${pfAddr}`, cls: 'doc-line' });
-    lines.push({ text: `被　告：${df}`, cls: 'doc-line' });
-    if (dfAddr) lines.push({ text: `住　址：${dfAddr}`, cls: 'doc-line' });
-    if (caseNum) lines.push({ text: `案　號：${caseNum}`, cls: 'doc-line' });
-    lines.push({ text: '', cls: 'doc-line' });
+  pages.forEach((pageRows, pi)=>{
+    const a4 = document.createElement('div');
+    a4.className = 'a4';
 
-    // 為___案件，依法提出：
-    lines.push({ text: `為${df}涉犯○○等案件，依法提出${docType}事：`, cls: 'doc-line doc-content-line' });
-    lines.push({ text: '', cls: 'doc-line' });
+    // 標題行（每頁都有，不計行號）
+    a4.innerHTML = `
+      <div class="row row-title" style="margin-bottom:4px;">${esc(docType)}</div>
+      <hr style="border:none;border-top:1px solid #333;margin-bottom:4px;">
+    `;
 
-    // ── 段落本文 ──
-    sections.forEach((s, i) => {
-        const label = numLabel(s.level, counts[i]);
-        const indent = s.level <= 2 ? '' : '　　';
+    // 內容 flex
+    const pageBody = document.createElement('div');
+    pageBody.className = 'page-body';
+    const lnCol  = document.createElement('div'); lnCol.className  = 'ln-col';
+    const docCol = document.createElement('div'); docCol.className = 'doc-col';
 
-        if (s.title) {
-            const cls = s.level <= 2
-                ? 'doc-line section-heading'
-                : 'doc-line doc-content-line';
-            lines.push({ text: `${indent}${label}${s.title}`, cls });
-        }
-
-        if (s.content) {
-            // 每段最多一行一個 div，超出用 ... 截斷（預覽不分行）
-            const contentIndent = s.title ? '　　' : indent;
-            lines.push({ text: `${contentIndent}${s.content}`, cls: 'doc-line doc-content-line' });
-        }
-
-        lines.push({ text: '', cls: 'doc-line' });
+    let lineNum = pi * ROWS_PER_PAGE + 1;
+    pageRows.forEach(row=>{
+      // 正文格
+      const d = document.createElement('div');
+      d.className = row.cls || 'row';
+      d.textContent = row.text || '';
+      docCol.appendChild(d);
+      // 行號格
+      const s = document.createElement('span');
+      if(!row.isHdr && row.text){ s.textContent = lineNum++; }
+      lnCol.appendChild(s);
     });
 
-    // 如果沒有段落，顯示提示
-    if (sections.length === 0) {
-        lines.push({ text: '（請在左側新增段落）', cls: 'doc-line', style: 'color:#bbb;' });
-        lines.push({ text: '', cls: 'doc-line' });
-    }
+    pageBody.appendChild(lnCol);
+    pageBody.appendChild(docCol);
+    a4.appendChild(pageBody);
 
-    // ── 狀尾 ──
-    lines.push({ text: '此致', cls: 'doc-line doc-footer-block' });
-    lines.push({ text: court, cls: 'doc-line doc-footer-block' });
-    lines.push({ text: '', cls: 'doc-line' });
-    lines.push({ text: '謹狀', cls: 'doc-line doc-footer-block' });
-    lines.push({ text: '', cls: 'doc-line' });
-    lines.push({ text: `中華民國${docDate}`, cls: 'doc-line doc-footer-block' });
-    lines.push({ text: '', cls: 'doc-line' });
-    lines.push({ text: `具狀人：${pf}　　　　　　（簽名蓋章）`, cls: 'doc-line doc-footer-block' });
+    // 頁碼
+    const pgNum = document.createElement('div');
+    pgNum.className = 'page-num';
+    pgNum.textContent = `第 ${pi+1} 頁，共 ${totalPages} 頁`;
+    a4.appendChild(pgNum);
 
-    // 渲染行
-    const docEl = document.getElementById('doc');
-    docEl.innerHTML = lines.map(l =>
-        `<div class="${l.cls}"${l.style ? ` style="${l.style}"` : ''}>${escHtml(l.text)}</div>`
-    ).join('');
-
-    // 行號
-    const lnEl = document.getElementById('lineNumbers');
-    lnEl.innerHTML = lines.map((_, i) =>
-        `<span class="ln">${i + 1}</span>`
-    ).join('');
+    pview.appendChild(a4);
+  });
 }
 
-function escHtml(s) {
-    return s
-        .replace(/&/g,'&amp;')
-        .replace(/</g,'&lt;')
-        .replace(/>/g,'&gt;')
-        .replace(/ /g,'&nbsp;');
+function paginateRows(allRows, perPage){
+  const pages=[], hdrRows=[];
+  let cur=[], count=0;
+  // 先分離 isHdr rows（放每頁頁首）
+  allRows.forEach(row=>{
+    if(row.isHdr){ hdrRows.push(row); return; }
+    if(count>=perPage && cur.length){ pages.push(cur); cur=[]; count=0; }
+    cur.push(row); count++;
+  });
+  if(cur.length) pages.push(cur);
+  if(!pages.length) pages.push([]);
+  // 在第一頁前面插入 hdr rows
+  pages[0] = [...hdrRows, ...pages[0]];
+  return pages;
 }
 
-// ─── 下載 DOCX ───────────────────────────────
-async function downloadDocx() {
-    if (typeof window.docx === 'undefined') {
-        // 動態載入 docx
-        await new Promise((res, rej) => {
-            const s = document.createElement('script');
-            s.src = 'https://unpkg.com/docx@8.5.0/build/index.umd.js';
-            s.onload = res; s.onerror = rej;
-            document.head.appendChild(s);
-        });
-    }
+function wrapText(text, maxCh){
+  if(!text) return [''];
+  const lines=[];
+  let remain=text;
+  while(remain.length>maxCh){ lines.push(remain.slice(0,maxCh)); remain=remain.slice(maxCh); }
+  if(remain) lines.push(remain);
+  return lines;
+}
 
-    const {
-        Document, Packer, Paragraph, TextRun, AlignmentType,
-        BorderStyle, Footer, PageNumber, LineRuleType, Header
-    } = window.docx;
+function esc(s){ return s.replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
-    const docType  = document.getElementById('docType').value;
-    const court    = document.getElementById('court').value;
-    const caseNum  = document.getElementById('caseNum').value;
-    const pf       = document.getElementById('plaintiff').value;
-    const pfAddr   = document.getElementById('plaintiffAddr').value;
-    const df       = document.getElementById('defendant').value;
-    const dfAddr   = document.getElementById('defendantAddr').value;
-    const docDate  = document.getElementById('docDate').value;
+function v(id){return document.getElementById(id).value.trim();}
+function e(s){return s.replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 
-    const kaiFont  = { ascii: 'Times New Roman', eastAsia: '標楷體', hAnsi: 'Times New Roman' };
-    const LINE520  = { line: 520, lineRule: LineRuleType.EXACT };
-
-    function para(text, opts = {}) {
-        return new Paragraph({
-            spacing: LINE520,
-            alignment: opts.align || AlignmentType.JUSTIFIED,
-            indent: opts.indent ? { firstLine: opts.indent } : undefined,
-            children: [new TextRun({
-                text,
-                font: kaiFont,
-                size: opts.size || 28,
-                bold: !!opts.bold,
-            })],
-        });
-    }
-
-    function emptyPara() { return para(''); }
-
-    const counts = calcCounts();
-    const children = [];
-
-    // 狀頭
-    children.push(para(docType, { align: AlignmentType.CENTER, size: 36, bold: true }));
-    children.push(emptyPara());
-    children.push(para(`告訴人：${pf}`));
-    if (pfAddr) children.push(para(`住　址：${pfAddr}`));
-    children.push(para(`被　告：${df}`));
-    if (dfAddr) children.push(para(`住　址：${dfAddr}`));
-    if (caseNum) children.push(para(`案　號：${caseNum}`));
-    children.push(emptyPara());
-    children.push(para(`為${df}涉犯○○等案件，依法提出${docType}事：`));
-    children.push(emptyPara());
-
-    // 段落
-    sections.forEach((s, i) => {
-        const label = numLabel(s.level, counts[i]);
-        const isMainHeading = s.level <= 2;
-
-        if (s.title) {
-            children.push(para(`${label}${s.title}`, {
-                size: isMainHeading ? 32 : 28,
-                bold: isMainHeading,
-            }));
-        }
-        if (s.content) {
-            children.push(para(`　　${s.content}`));
-        }
-        children.push(emptyPara());
+/* ─── 下載 DOCX ─── */
+async function downloadDocx(){
+  if(typeof window.docx==='undefined'){
+    await new Promise((res,rej)=>{
+      const s=document.createElement('script');
+      s.src='https://unpkg.com/docx@8.5.0/build/index.umd.js';
+      s.onload=res; s.onerror=rej;
+      document.head.appendChild(s);
     });
+  }
+  const {Document,Packer,Paragraph,TextRun,AlignmentType,BorderStyle,
+         Footer,PageNumber,LineRuleType,Table,TableRow,TableCell,WidthType} = window.docx;
 
-    // 狀尾
-    children.push(para('此致', { align: AlignmentType.RIGHT }));
-    children.push(para(court, { align: AlignmentType.RIGHT }));
-    children.push(emptyPara());
-    children.push(para('謹狀', { align: AlignmentType.RIGHT }));
-    children.push(emptyPara());
-    children.push(para(`中華民國${docDate}`, { align: AlignmentType.RIGHT }));
-    children.push(emptyPara());
-    children.push(para(`具狀人：${pf}`, { align: AlignmentType.RIGHT }));
+  const docType = v('docType');
+  const court   = v('court');
+  const caseNum = v('caseNum');
+  const pf      = v('pf');
+  const pfAddr  = v('pfAddr');
+  const pfAgent = v('pfAgent');
+  const pfAgentOffice = v('pfAgentOffice');
+  const df      = v('df');
+  const dfAddr  = v('dfAddr');
+  const docDate = v('docDate');
 
-    const pageBorder = { style: BorderStyle.SINGLE, size: 4, color: '000000', space: 24 };
+  const KAI={ascii:'Times New Roman',eastAsia:'標楷體',hAnsi:'Times New Roman'};
+  const SP={line:520,lineRule:LineRuleType.EXACT};
+  const counts=calcCounts();
 
-    const doc = new Document({
-        sections: [{
-            properties: {
-                page: {
-                    margin: { top: 1702, right: 1800, bottom: 1843, left: 1800 },
-                    borders: {
-                        pageBorderTop:    pageBorder,
-                        pageBorderBottom: pageBorder,
-                        pageBorderLeft:   pageBorder,
-                        pageBorderRight:  pageBorder,
-                    },
-                },
-                lineNumbers: { countBy: 1, restart: 'newPage' },
-            },
-            children,
-            footers: {
-                default: new Footer({
-                    children: [new Paragraph({
-                        alignment: AlignmentType.CENTER,
-                        spacing: LINE520,
-                        children: [
-                            new TextRun({ text: '第 ', font: kaiFont, size: 20 }),
-                            new TextRun({ children: [PageNumber.CURRENT], font: kaiFont, size: 20 }),
-                            new TextRun({ text: ' 頁', font: kaiFont, size: 20 }),
-                        ],
-                    })],
-                }),
-            },
-        }],
+  function p(text,opts={}){
+    return new Paragraph({
+      spacing:SP,
+      alignment:opts.align||AlignmentType.JUSTIFIED,
+      indent:opts.indent?{left:opts.indent}:undefined,
+      children:[new TextRun({text,font:KAI,size:opts.size||28,bold:!!opts.bold})]
     });
+  }
+  function ep(){return p('');}
 
-    const blob = await Packer.toBlob(doc);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${docType}_${docDate || '未命名'}.docx`;
-    a.click();
+  const rows=[];
+  // 標題
+  rows.push(p(docType,{size:32,bold:true,align:AlignmentType.LEFT}));
+  rows.push(ep());
+  // 當事人
+  if(pf)    rows.push(p('告　訴　人：'+pf));
+  if(pfAddr)rows.push(p('住　　　址：'+pfAddr,{indent:720}));
+  if(pfAgent)rows.push(p('告訴代理人：'+pfAgent));
+  if(pfAgentOffice)rows.push(p('　　　　　　'+pfAgentOffice));
+  if(df)    rows.push(p('被　　　告：'+df));
+  if(dfAddr)rows.push(p('住　　　址：'+dfAddr,{indent:720}));
+  if(caseNum)rows.push(p('案　　　號：'+caseNum));
+  rows.push(ep());
+  rows.push(p('為'+df+'涉犯○○等案件，依法提出'+docType+'事：'));
+  rows.push(ep());
+
+  sections.forEach((s,i)=>{
+    const lbl=numLabel(s.level,counts[i]);
+    const isMain=s.level<=2;
+    if(s.title) rows.push(p(lbl+s.title,{size:isMain?32:28,bold:isMain,indent:s.level===1?0:720}));
+    if(s.content) rows.push(p('　　'+s.content));
+    rows.push(ep());
+  });
+
+  rows.push(p('此致',{align:AlignmentType.RIGHT}));
+  rows.push(p(court,{align:AlignmentType.RIGHT}));
+  rows.push(ep());
+  rows.push(p('謹　　　狀',{align:AlignmentType.CENTER}));
+  rows.push(ep());
+  rows.push(p('中　華　民　國　'+docDate,{align:AlignmentType.RIGHT}));
+  rows.push(ep());
+  rows.push(p('告　訴　人：'+pf,{align:AlignmentType.RIGHT}));
+  if(pfAgent) rows.push(p('告訴代理人：'+pfAgent,{align:AlignmentType.RIGHT}));
+
+  const pageBrd={style:BorderStyle.SINGLE,size:4,color:'000000',space:20};
+  const doc=new Document({
+    sections:[{
+      properties:{
+        page:{
+          size:{width:11906,height:16838},
+          margin:{top:1702,right:1800,bottom:1843,left:1800},
+          borders:{pageBorderTop:pageBrd,pageBorderBottom:pageBrd,
+                   pageBorderLeft:pageBrd,pageBorderRight:pageBrd},
+        },
+        lineNumbers:{countBy:1,restart:'newPage'},
+      },
+      children:rows,
+      footers:{
+        default:new Footer({children:[new Paragraph({
+          spacing:SP,alignment:AlignmentType.CENTER,
+          children:[
+            new TextRun({text:'第 ',font:KAI,size:20}),
+            new TextRun({children:[PageNumber.CURRENT],font:KAI,size:20}),
+            new TextRun({text:' 頁，共 ',font:KAI,size:20}),
+            new TextRun({children:[PageNumber.TOTAL_PAGES],font:KAI,size:20}),
+            new TextRun({text:' 頁',font:KAI,size:20}),
+          ]
+        })]})
+      }
+    }]
+  });
+
+  const blob=await Packer.toBlob(doc);
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`${docType}_${docDate||'未命名'}.docx`;
+  a.click();
 }
 
-// ─── 綁定事件 ─────────────────────────────────
-['docType','court','caseNum','plaintiff','plaintiffAddr',
- 'defendant','defendantAddr','docDate'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('input', renderPreview);
-    if (el && el.tagName === 'SELECT') el.addEventListener('change', renderPreview);
+/* ─── 事件綁定 ─── */
+['docType','court','caseNum','pf','pfAddr','pfAgent','pfAgentOffice',
+ 'df','dfAddr','docDate'].forEach(id=>{
+  const el=document.getElementById(id);
+  if(!el) return;
+  el.addEventListener('input',renderPreview);
+  el.addEventListener('change',renderPreview);
 });
 
-// 初始渲染
 renderPreview();
 </script>
 </body>
