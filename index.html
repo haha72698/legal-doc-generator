@@ -391,10 +391,10 @@
 
         function renderPreview() {
             const docType = document.getElementById('docType').value;
-            const court = document.getElementById('court').value;
+            const court = document.getElementById('court').value || '○○法院';
             const caseNum = document.getElementById('caseNum').value;
-            const plaintiff = document.getElementById('plaintiff').value;
-            const defendant = document.getElementById('defendant').value;
+            const plaintiff = document.getElementById('plaintiff').value || '[告訴人]';
+            const defendant = document.getElementById('defendant').value || '[被告]';
             const docDate = document.getElementById('docDate').value;
 
             const levelCounts = { 1: 0, 2: 0, 3: 0, 4: 0 };
@@ -403,9 +403,13 @@
             html += `<div class="doc-title">${docType}</div>`;
             html += `<div class="doc-subtitle">向 ${court} 提起告訴</div>`;
             if (caseNum) html += `<div class="doc-subtitle">案號：${caseNum}</div>`;
-            if (plaintiff) html += `<div class="doc-subtitle">告訴人：${plaintiff}</div>`;
-            if (defendant) html += `<div class="doc-subtitle">被告：${defendant}</div>`;
+            html += `<div class="doc-subtitle">告訴人：${plaintiff}</div>`;
+            html += `<div class="doc-subtitle">被告：${defendant}</div>`;
             html += '</div>';
+
+            if (sections.length === 0) {
+                html += '<div class="doc-section"><div class="doc-section-content" style="color:#999;">（點擊左側「新增段落」添加內容）</div></div>';
+            }
 
             sections.forEach(section => {
                 levelCounts[section.level]++;
@@ -415,7 +419,11 @@
                     html += `<div class="doc-section-title">${num}${section.title}</div>`;
                 }
                 if (section.content) {
-                    html += `<div class="doc-section-content">${section.content.replace(/\n/g, '<br>')}</div>`;
+                    const contentHtml = section.content
+                        .split('\n')
+                        .map(line => `<div style="margin-bottom: 13pt;">${line || '&nbsp;'}</div>`)
+                        .join('');
+                    html += `<div class="doc-section-content">${contentHtml}</div>`;
                 }
                 html += '</div>';
             });
@@ -430,15 +438,24 @@
             html += '<div class="footer-line" style="margin-top: 40pt;">具狀人：___________________</div>';
             html += '</div>';
 
-            document.getElementById('documentContent').innerHTML = html;
+            const contentDiv = document.getElementById('documentContent');
+            if (contentDiv) {
+                contentDiv.innerHTML = html;
+            }
 
-            // Generate line numbers
-            const lines = html.split('<br>').length + sections.length * 3;
+            // Generate line numbers - count actual text lines
+            const lines = Math.ceil(html.split('<br>').length + sections.reduce((acc, s) => {
+                return acc + (s.title ? 1 : 0) + (s.content ? Math.ceil(s.content.length / 50) : 0);
+            }, 10));
+
             let lineNumbersHtml = '';
-            for (let i = 1; i <= Math.ceil(lines); i++) {
+            for (let i = 1; i <= Math.max(lines, 30); i++) {
                 lineNumbersHtml += `<span class="doc-line-number">${i}</span>`;
             }
-            document.getElementById('lineNumbers').innerHTML = lineNumbersHtml;
+            const lineNumbersDiv = document.getElementById('lineNumbers');
+            if (lineNumbersDiv) {
+                lineNumbersDiv.innerHTML = lineNumbersHtml;
+            }
         }
 
         function downloadDocx() {
@@ -592,15 +609,29 @@
         }
 
         // Initialize
-        renderPreview();
+        setTimeout(() => {
+            renderPreview();
+        }, 100);
 
         // Event listeners for live preview
-        document.getElementById('docType').addEventListener('change', renderPreview);
-        document.getElementById('court').addEventListener('input', renderPreview);
-        document.getElementById('caseNum').addEventListener('input', renderPreview);
-        document.getElementById('plaintiff').addEventListener('input', renderPreview);
-        document.getElementById('defendant').addEventListener('input', renderPreview);
-        document.getElementById('docDate').addEventListener('input', renderPreview);
+        function attachEventListeners() {
+            const docType = document.getElementById('docType');
+            const court = document.getElementById('court');
+            const caseNum = document.getElementById('caseNum');
+            const plaintiff = document.getElementById('plaintiff');
+            const defendant = document.getElementById('defendant');
+            const docDate = document.getElementById('docDate');
+
+            if (docType) docType.addEventListener('change', renderPreview);
+            if (court) court.addEventListener('input', renderPreview);
+            if (caseNum) caseNum.addEventListener('input', renderPreview);
+            if (plaintiff) plaintiff.addEventListener('input', renderPreview);
+            if (defendant) defendant.addEventListener('input', renderPreview);
+            if (docDate) docDate.addEventListener('input', renderPreview);
+        }
+
+        document.addEventListener('DOMContentLoaded', attachEventListeners);
+        attachEventListeners();
     </script>
 </body>
 </html>
